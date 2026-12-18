@@ -104,6 +104,10 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 .d.c{background:#ffc21a;color:#07061a;font-weight:700}.d.g{background:#ff2bd6;color:#fff;font-weight:700}
 .pies{display:flex;gap:12px;align-items:center;justify-content:center;flex-wrap:wrap;margin:8px 0}
 .pies figure{margin:0;text-align:center;font-weight:700;font-size:22px}.pies svg{width:110px;height:110px}
+.races{display:grid;gap:12px}
+.rb{font:inherit;text-align:left;display:grid;gap:2px;padding:14px 18px;min-height:72px;border-radius:18px;border:3px solid var(--c);background:var(--key);color:var(--ink);cursor:pointer;box-shadow:0 0 14px color-mix(in srgb,var(--c) 40%,transparent)}
+.rb b{font-size:24px;color:var(--c)}.rb small{font-size:15px;color:var(--soft)}
+.rb:active{transform:translateY(2px)}
 @keyframes pop{0%{transform:scale(.92)}100%{transform:scale(1)}}
 .sum.pop{animation:pop .18s ease-out}
 @media(prefers-reduced-motion:reduce){.sum.pop{animation:none}.kart{transition:none}}
@@ -115,7 +119,7 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 
 <section id="setup">
   <h1>Tafelrace</h1>
-  <p>Hoi Amelie! 40 sommen, zo snel en goed als je kunt.</p>
+  <p>Hoi Amelie! Kies een race en ga zo snel en goed als je kunt.</p>
   <div class="card lvl">
     <div class="medal" id="lvlNum">1</div>
     <div style="flex:1">
@@ -125,13 +129,17 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
     </div>
   </div>
   <div class="card">
-    <h2>Jouw tafels</h2>
+    <h2>Kies je race</h2>
+    <div class="races">
+      <button class="rb" id="start" style="--c:#ff2bd6"><b>Tafelrace</b><small>40 keersommen · de app kiest je tafels</small></button>
+      <button class="rb" id="startPlus" style="--c:#19e6ff"><b>Plusrace</b><small>40 plussommen tot 100</small></button>
+      <button class="rb" id="startFrac" style="--c:#ffc21a"><b>Breukenrace</b><small id="fracSub">20 breuken vereenvoudigen</small></button>
+    </div>
+  </div>
+  <div class="card">
+    <h2>Zo gaan je tafels</h2>
     <div class="tiles" id="tiles"></div>
     <p class="note" id="weakNote" style="margin:10px 0 0"></p>
-    <button class="big" id="start">Start de tafelrace!</button>
-    <button class="big" id="startPlus" style="background:#19e6ff;color:#07061a;margin-top:12px">Start de plusrace!</button>
-    <button class="big" id="startFrac" style="background:#ffc21a;color:#07061a;margin-top:12px">Start de breukenrace!</button>
-    <p class="note" id="raceNote" style="margin:8px 0 0;text-align:center"></p>
   </div>
   <div class="card hide" id="tokCard">
     <h2>Blokjesrun</h2>
@@ -254,7 +262,7 @@ function renderSetup(){
   const wl=weakList();
   $('weakNote').textContent=wl.length?`Extra oefenen: ${wl.slice(0,6).map(e=>e[0]).join(', ')}${wl.length>6?` en nog ${wl.length-6}`:''}. Groen = zit erin, roze rand = extra oefenen.`
     :'De app kiest zelf je sommen: meer van wat lastig is, minder van wat al goed gaat. Groen = zit erin.';
-  $('raceNote').textContent=`Plusrace: 40 plussommen tot 100 · Breukenrace: 20 breuken vereenvoudigen (niveau ${FLV[fracLvl()].n})`;
+  $('fracSub').textContent=`20 breuken vereenvoudigen · niveau ${FLV[fracLvl()].n}`;
   renderLevel();renderTok();
 }
 let raceMode='x'; // 'x' = tafelrace, 'plus' = plusrace, 'frac' = breukenrace
