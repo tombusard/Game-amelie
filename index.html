@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Tafelrace</title>
+<title>Rekenrace</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
@@ -118,7 +118,7 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 <main>
 
 <section id="setup">
-  <h1>Tafelrace</h1>
+  <h1>Rekenrace</h1>
   <p>Hoi Amelie! Kies een race en ga zo snel en goed als je kunt.</p>
   <div class="card lvl">
     <div class="medal" id="lvlNum">1</div>
@@ -262,26 +262,36 @@ function renderSetup(){
   const wl=weakList();
   $('weakNote').textContent=wl.length?`Extra oefenen: ${wl.slice(0,6).map(e=>e[0]).join(', ')}${wl.length>6?` en nog ${wl.length-6}`:''}. Groen = zit erin, roze rand = extra oefenen.`
     :'De app kiest zelf je sommen: meer van wat lastig is, minder van wat al goed gaat. Groen = zit erin.';
-  $('fracSub').textContent=`20 breuken vereenvoudigen · niveau ${FLV[fracLvl()].n}`;
+  $('fracSub').textContent=`20 breuken vereenvoudigen · niveau ${FLV[fracLvl()].n}, past zich aan`;
   renderLevel();renderTok();
 }
 let raceMode='x'; // 'x' = tafelrace, 'plus' = plusrace, 'frac' = breukenrace
 const FLV=[{n:'makkelijk',b:[2,6],k:[2,5]},{n:'gemiddeld',b:[2,10],k:[2,9]},{n:'moeilijk',b:[3,12],k:[4,12]}];
-const fracLvl=()=>Math.min(2,Math.max(0,store.get('breuk-lvl',0)));
-const key=()=>raceMode==='plus'?'plus|40':raceMode==='frac'?`frac|${fracLvl()}`:'auto|40';
+const fracSkill=()=>Math.min(100,Math.max(0,store.get('breuk-skill',store.get('breuk-lvl',0)*40)));
+const fracLvl=()=>{const k=fracSkill();return k<34?0:k<67?1:2};
+function adjustFrac(good,dt){
+  const before=fracLvl(),k=fracSkill();
+  store.set('breuk-skill',Math.min(100,Math.max(0,k+(good?(dt<8000?6:3):-8))));
+  const after=fracLvl();
+  return after>before?`Moeilijker: ${FLV[after].n}!`:after<before?`Iets makkelijker: ${FLV[after].n}`:'';
+}
+// breuk passend bij de huidige vaardigheid: hoe hoger, hoe grotere noemers en vermenigvuldigers
+function genFrac(avoid){
+  const k=fracSkill()/100,dMax=Math.round(5+k*7),kMin=2+Math.round(k*3),kMax=Math.round(4+k*8);
+  for(let i=0;i<200;i++){
+    const d=rnd(2,dMax),t=rnd(1,d-1),m=rnd(kMin,kMax);
+    if(gcd(t,d)!==1)continue;
+    const fn=t*m,fd=d*m;if(avoid&&avoid.some(q=>q&&q.a===fn&&q.b===fd))continue;
+    return {a:fn,b:fd,sn:t,sd:d,op:'/',r:`${t}/${d}`};
+  }
+  return {a:6,b:8,sn:3,sd:4,op:'/',r:'3/4'};
+}
+const key=()=>raceMode==='plus'?'plus|40':raceMode==='frac'?'frac|20':'auto|40';
 const gcd=(a,b)=>b?gcd(b,a%b):a;
 const delers=n=>{const r=[];for(let i=1;i<=n;i++)if(n%i===0)r.push(i);return r};
 const rnd=(a,b)=>a+Math.floor(Math.random()*(b-a+1));
-function makeFrac(n){
-  const L=FLV[fracLvl()],out=[];
-  while(out.length<n){
-    const d=rnd(L.b[0],L.b[1]),t=rnd(1,d-1),k=rnd(L.k[0],L.k[1]);
-    if(gcd(t,d)!==1)continue;
-    const fn=t*k,fd=d*k;if(out.some(q=>q.a===fn&&q.b===fd))continue;
-    out.push({a:fn,b:fd,sn:t,sd:d,op:'/',r:`${t}/${d}`});
-  }
-  return out;
-}
+// de breuken worden pas gemaakt als ze aan de beurt zijn, zodat het niveau meebeweegt
+function makeFrac(n){return Array.from({length:n},()=>({op:'/',dyn:true}))}
 function pie(n,d,size=200){
   const r=size/2-6,c=size/2;let s='';
   if(n===d)s=`<circle cx="${c}" cy="${c}" r="${r}" fill="#ffc23d"/>`;
@@ -568,6 +578,7 @@ function renderFrac(){
   $('fan').classList.toggle('act',fField==='n');$('fad').classList.toggle('act',fField==='d');
 }
 function showQ(){
+  if(qs[idx].dyn)qs[idx]=genFrac(qs.slice(Math.max(0,idx-12),idx));
   const q=qs[idx];typed='';tq=performance.now();
   const fr=q.op==='/';$('qx').classList.toggle('hide',fr);$('fq').classList.toggle('hide',!fr);$('fhint').classList.toggle('hide',!fr||idx>2);
   if(fr){$('fqn').textContent=q.a;$('fqd').textContent=q.b;fT='';fN='';fField='n';renderFrac()}
@@ -600,14 +611,15 @@ function check(){
     const bonus=Math.max(0,Math.round(10-Math.max(0,dt-1000)/200));gain=(10+bonus)*mult(streak);pts+=gain;}
   else streak=0;
   results.push({q,given:fr?`${fT}/${fN}`:typed,good});
+  const lvMsg=fr&&!isRetry?adjustFrac(good,dt):'';
   if(q.k)updateWeak(q,good,dt);
   $('pts').textContent=pts;
   const c=$('combo');c.classList.toggle('hide',mult(streak)<2);c.textContent=`combo ×${mult(streak)}`;
   $('sum').classList.add(good?'good':'bad');
-  $('fb').textContent=good?(streak===5||streak===10?`${streak} op rij! +${gain}`:`+${gain}`):`Het is ${q.r}`;
+  $('fb').textContent=good?(lvMsg||(streak===5||streak===10?`${streak} op rij! +${gain}`:`+${gain}`)):`Het is ${q.r}`;
   moveMe((idx+1)*SEG,!good);
   if(fr&&!good){setTimeout(()=>explainFrac(q,+fT,+fN),500);return}
-  setTimeout(()=>{lock=false;idx++;idx<qs.length?showQ():finish()},good?220:1300);
+  setTimeout(()=>{lock=false;idx++;idx<qs.length?showQ():finish()},good?(lvMsg?900:220):1300);
 }
 // uitleg na een foute breuk; de klok staat stil tot ze op 'verder' drukt
 function explainFrac(q,a,b){
@@ -664,9 +676,7 @@ function finish(){
     const h=store.get('tafels-hist2',[]);const d=new Date();
     h.push({date:`${d.getDate()}-${d.getMonth()+1}`,t:curCfg.tables,mode:curCfg.mode,n:results.length,good,ms,pts,rec});
     store.set('tafels-hist2',h.slice(-50));
-    if(raceMode==='frac'){const lv=fracLvl();
-      if(bad<=1&&lv<2){store.set('breuk-lvl',lv+1);badges.push(`Breukenniveau omhoog: ${FLV[lv+1].n}!`)}
-      else if(bad>=6&&lv>0){store.set('breuk-lvl',lv-1);badges.push(`Breukenniveau even terug naar ${FLV[lv-1].n}`)}}
+    if(raceMode==='frac')badges.push(`Breukenniveau nu: ${FLV[fracLvl()].n}`);
   }else badges.push('Oefenronde — telt niet voor records');
   $('rBadges').innerHTML=badges.map((_,i)=>`<span class="badge${i?' g':''}"></span>`).join('');
   [...$('rBadges').children].forEach((el,i)=>el.textContent=badges[i]);
