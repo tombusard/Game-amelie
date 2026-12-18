@@ -108,6 +108,9 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 .rb{font:inherit;text-align:left;display:grid;gap:2px;padding:14px 18px;min-height:72px;border-radius:18px;border:3px solid var(--c);background:var(--key);color:var(--ink);cursor:pointer;box-shadow:0 0 14px color-mix(in srgb,var(--c) 40%,transparent)}
 .rb b{font-size:24px;color:var(--c)}.rb small{font-size:15px;color:var(--soft)}
 .rb:active{transform:translateY(2px)}
+.rb.daily{min-height:96px}.rb.daily b{font-size:26px}
+.dots{display:flex;gap:6px;margin-top:6px}.dots i{width:22px;height:8px;border-radius:4px;background:#ffffff22}.dots i.on{background:var(--c)}
+.rb.done{opacity:.85}
 @keyframes pop{0%{transform:scale(.92)}100%{transform:scale(1)}}
 .sum.pop{animation:pop .18s ease-out}
 @media(prefers-reduced-motion:reduce){.sum.pop{animation:none}.kart{transition:none}}
@@ -131,6 +134,7 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
   <div class="card">
     <h2>Kies je race</h2>
     <div class="races">
+      <button class="rb daily" id="startDaily" style="--c:#3dff8f"><b>Dagelijkse oefening</b><small id="dailySub">2× tafels, 2× plus, 2× breuken achter elkaar</small><span class="dots" id="dailyDots"></span></button>
       <button class="rb" id="start" style="--c:#ff2bd6"><b>Tafelrace</b><small>40 keersommen · de app kiest je tafels</small></button>
       <button class="rb" id="startPlus" style="--c:#19e6ff"><b>Plusrace</b><small>40 plussommen tot 100</small></button>
       <button class="rb" id="startFrac" style="--c:#ffc21a"><b>Breukenrace</b><small id="fracSub">20 breuken vereenvoudigen</small></button>
@@ -219,6 +223,7 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
     <button class="big" id="practice" style="background:var(--ok)">Oefen alleen deze</button>
   </div>
   <button class="big hide" id="bonusBtn" style="background:#ffe600;color:#07061a">Speel je bonuspotje Blokjesrun!</button>
+  <button class="big hide" id="nextDaily" style="background:#3dff8f;color:#07061a">Volgende race</button>
   <button class="big" id="again">Nog een race</button>
   <button class="ghost" id="home" style="width:100%;margin-top:12px">Andere tafels kiezen</button>
 </section>
@@ -263,7 +268,7 @@ function renderSetup(){
   $('weakNote').textContent=wl.length?`Extra oefenen: ${wl.slice(0,6).map(e=>e[0]).join(', ')}${wl.length>6?` en nog ${wl.length-6}`:''}. Groen = zit erin, roze rand = extra oefenen.`
     :'De app kiest zelf je sommen: meer van wat lastig is, minder van wat al goed gaat. Groen = zit erin.';
   $('fracSub').textContent=`20 breuken vereenvoudigen · niveau ${FLV[fracLvl()].n}, past zich aan`;
-  renderLevel();renderTok();
+  renderDaily();renderLevel();renderTok();
 }
 let raceMode='x'; // 'x' = tafelrace, 'plus' = plusrace, 'frac' = breukenrace
 const FLV=[{n:'makkelijk',b:[2,6],k:[2,5]},{n:'gemiddeld',b:[2,10],k:[2,9]},{n:'moeilijk',b:[3,12],k:[4,12]}];
@@ -677,6 +682,7 @@ function finish(){
     h.push({date:`${d.getDate()}-${d.getMonth()+1}`,t:curCfg.tables,mode:curCfg.mode,n:results.length,good,ms,pts,rec});
     store.set('tafels-hist2',h.slice(-50));
     if(raceMode==='frac')badges.push(`Breukenniveau nu: ${FLV[fracLvl()].n}`);
+    if(dailyActive)dailyAfterRace(badges);
   }else badges.push('Oefenronde — telt niet voor records');
   $('rBadges').innerHTML=badges.map((_,i)=>`<span class="badge${i?' g':''}"></span>`).join('');
   [...$('rBadges').children].forEach((el,i)=>el.textContent=badges[i]);
@@ -685,7 +691,42 @@ function finish(){
   $('errCard').classList.toggle('hide',!errs.length);
   $('errList').innerHTML=errs.map(r=>`<li>${r.q.op==='/'?`${r.q.a}/${r.q.b}`:`${r.q.a} ${r.q.op} ${r.q.b}`} = ${r.q.r}<s>${r.given}</s></li>`).join('');
   $('bonusBtn').classList.toggle('hide',store.get('tafels-tokens',0)+store.get('tafels-left',0)<1);
+  const ds=dailyState(),nd=dailyActive&&ds.step<6;
+  $('nextDaily').classList.toggle('hide',!nd);$('again').classList.toggle('hide',nd);
+  if(nd)$('nextDaily').textContent=`Volgende: ${RNAME[DAILY[ds.step]]} (${ds.step+1} van 6)`;
+  $('home').textContent=nd?'Stoppen voor nu (je kunt later verder)':'Terug naar het begin';
   show('result');
+}
+// ---- dagelijkse oefening: 6 races achter elkaar ----
+const DAILY=['x','x','plus','plus','frac','frac'];
+const RNAME={x:'Tafelrace',plus:'Plusrace',frac:'Breukenrace'};
+const dayStr=d=>`${d.getFullYear()}-${d.getMonth()+1}-${d.getDate()}`;
+const today=()=>dayStr(new Date());
+let dailyActive=false;
+function dailyState(){const d=store.get('daily',{});return d.date===today()?d:{date:today(),step:0}}
+function renderDaily(){
+  const d=dailyState(),st=store.get('daily-streak',{count:0,last:''}),yest=dayStr(new Date(Date.now()-864e5));
+  const streak=(st.last===today()||st.last===yest)?st.count:0;
+  $('dailyDots').innerHTML=DAILY.map((_,i)=>`<i class="${i<d.step?'on':''}"></i>`).join('');
+  $('startDaily').classList.toggle('done',d.step>=6);
+  $('dailySub').textContent=d.step>=6?`Vandaag klaar! ${streak} dag${streak===1?'':'en'} op rij`
+    :d.step?`Verder: ${RNAME[DAILY[d.step]]} (${d.step+1} van 6)${streak?` · ${streak} dag${streak===1?'':'en'} op rij`:''}`
+    :`2× tafels, 2× plus, 2× breuken achter elkaar${streak?` · ${streak} dag${streak===1?'':'en'} op rij`:''}`;
+}
+function startDaily(){
+  const d=dailyState();if(d.step>=6)return;
+  store.set('daily',d);dailyActive=true;raceMode=DAILY[d.step];start();
+}
+// na een race (geen oefenronde): stap verder; na de 6e is de dag klaar
+function dailyAfterRace(badges){
+  const d=dailyState();d.step++;store.set('daily',d);
+  if(d.step<6){badges.unshift(`Dagelijkse oefening: ${d.step} van 6 klaar`);return}
+  dailyActive=false;
+  const st=store.get('daily-streak',{count:0,last:''}),yest=dayStr(new Date(Date.now()-864e5));
+  const count=st.last===yest?st.count+1:st.last===today()?st.count:1;
+  store.set('daily-streak',{count,last:today()});
+  store.set('tafels-tokens',store.get('tafels-tokens',0)+1);
+  badges.unshift(`Dagelijkse oefening klaar! ${count} dag${count===1?'':'en'} op rij`,'Extra bonuspotje Blokjesrun!');
 }
 function show(id){for(const s of ['setup','game','result','bonus','skinScr','histScr'])$(s).classList.toggle('hide',s!==id);window.scrollTo(0,0)}
 function renderTok(){
@@ -898,16 +939,18 @@ document.addEventListener('keyup',e=>{if(e.key===' '||e.key==='ArrowUp'||e.key==
 $('bBack').onclick=()=>{cancelAnimationFrame(braf);held=false;renderSetup();show('setup')};
 $('bonusBtn').onclick=bonusStart;$('tokBtn').onclick=bonusStart;
 
-$('start').onclick=()=>{raceMode='x';start()};
-$('startPlus').onclick=()=>{raceMode='plus';start()};
-$('startFrac').onclick=()=>{raceMode='frac';start()};
+$('start').onclick=()=>{dailyActive=false;raceMode='x';start()};
+$('startPlus').onclick=()=>{dailyActive=false;raceMode='plus';start()};
+$('startFrac').onclick=()=>{dailyActive=false;raceMode='frac';start()};
 $('skinBtn').onclick=()=>{renderSkin();show('skinScr')};
 $('skinDone').onclick=()=>{renderSetup();show('setup')};
 $('histBtn').onclick=()=>{renderHist();show('histScr')};
 $('histDone').onclick=()=>show('setup');
 $('again').onclick=()=>start();
-$('home').onclick=()=>{renderSetup();show('setup')};
-$('stop').onclick=()=>{$('fexp').classList.add('hide');paused=false;clearInterval(timer);renderSetup();show('setup')};
+$('nextDaily').onclick=startDaily;
+$('startDaily').onclick=startDaily;
+$('home').onclick=()=>{dailyActive=false;renderSetup();show('setup')};
+$('stop').onclick=()=>{dailyActive=false;$('fexp').classList.add('hide');paused=false;clearInterval(timer);renderSetup();show('setup')};
 $('practice').onclick=()=>{
   const errs=results.filter(r=>!r.good).map(r=>r.q),n=Math.max(errs.length*2,6),list=[];
   while(list.length<n)list.push(...errs.slice().sort(()=>Math.random()-.5));
