@@ -282,11 +282,12 @@ function adjustFrac(good,dt){
 }
 // breuk passend bij de huidige vaardigheid: hoe hoger, hoe grotere noemers en vermenigvuldigers
 function genFrac(avoid){
-  const k=fracSkill()/100,dMax=Math.round(5+k*7),kMin=2+Math.round(k*3),kMax=Math.round(4+k*8);
+  // grens groep 8-niveau: teller en noemer hooguit 100, delen door een getal uit de tafels tot en met 10
+  const k=fracSkill()/100,dMax=Math.round(5+k*7),kMin=2+Math.round(k*2),kMax=Math.round(4+k*6);
   for(let i=0;i<200;i++){
     const d=rnd(2,dMax),t=rnd(1,d-1),m=rnd(kMin,kMax);
     if(gcd(t,d)!==1)continue;
-    const fn=t*m,fd=d*m;if(avoid&&avoid.some(q=>q&&q.a===fn&&q.b===fd))continue;
+    const fn=t*m,fd=d*m;if(fd>100)continue;if(avoid&&avoid.some(q=>q&&q.a===fn&&q.b===fd))continue;
     return {a:fn,b:fd,sn:t,sd:d,op:'/',r:`${t}/${d}`};
   }
   return {a:6,b:8,sn:3,sd:4,op:'/',r:'3/4'};
