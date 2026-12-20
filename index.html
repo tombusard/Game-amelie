@@ -111,6 +111,7 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 .rb.daily{min-height:96px}.rb.daily b{font-size:26px}
 .dots{display:flex;gap:6px;margin-top:6px}.dots i{width:22px;height:8px;border-radius:4px;background:#ffffff22}.dots i.on{background:var(--c)}
 .rb.done{opacity:.85}
+.goal{font-size:14px;font-weight:600;color:#3dff8f;white-space:nowrap}.goal.late{color:#ff4d4d}
 @keyframes pop{0%{transform:scale(.92)}100%{transform:scale(1)}}
 .sum.pop{animation:pop .18s ease-out}
 @media(prefers-reduced-motion:reduce){.sum.pop{animation:none}.kart{transition:none}}
@@ -135,7 +136,7 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
     <h2>Kies je race</h2>
     <div class="races">
       <button class="rb daily" id="startDaily" style="--c:#3dff8f"><b>Dagelijkse oefening</b><small id="dailySub">2× tafels, 2× plus, 2× breuken achter elkaar</small><span class="dots" id="dailyDots"></span></button>
-      <button class="rb" id="start" style="--c:#ff2bd6"><b>Tafelrace</b><small>40 keersommen · de app kiest je tafels</small></button>
+      <button class="rb" id="start" style="--c:#ff2bd6"><b>Tafelrace</b><small>40 keersommen · doel: binnen 2:00</small></button>
       <button class="rb" id="startPlus" style="--c:#19e6ff"><b>Plusrace</b><small>40 plussommen tot 100</small></button>
       <button class="rb" id="startFrac" style="--c:#ffc21a"><b>Breukenrace</b><small id="fracSub">20 breuken vereenvoudigen</small></button>
     </div>
@@ -181,7 +182,7 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 
 <section id="game" class="hide">
   <div class="top">
-    <div class="clock" id="clock">0:00</div>
+    <div><div class="clock" id="clock">0:00</div><div class="goal hide" id="goal">doel 2:00</div></div>
     <div class="score"><span id="pts">0</span><small>punten</small></div>
     <button class="ghost" id="stop">Stop</button>
   </div>
@@ -543,6 +544,10 @@ function draw(now){
     cx.beginPath();cx.moveTo(sx-11,gy);cx.lineTo(sx,gy-24);cx.lineTo(sx+11,gy);cx.closePath();cx.fill();cx.shadowBlur=0}
   // finish
   const fx=n*SEG-cam;if(fx<W+40){for(let y=0;y<gy;y+=12)for(let c=0;c<2;c++){cx.fillStyle=((y/12+c)%2)?'#fff':'#07061a';cx.fillRect(fx+c*12,y,12,12)}}
+  // doellijn (tempo van 3 seconden per som)
+  if(goalMs){const gx=goalX-cam;cx.strokeStyle='#3dff8f';cx.lineWidth=2;cx.setLineDash([6,5]);
+    cx.beginPath();cx.moveTo(gx,18);cx.lineTo(gx,gy);cx.stroke();cx.setLineDash([]);
+    cx.fillStyle='#3dff8f';cx.font='600 12px Fredoka,sans-serif';cx.fillText('doel',gx+4,30)}
   // spook (record)
   if(ghostMs){const gx=ghostX-cam;cx.strokeStyle='#ffffffaa';cx.setLineDash([4,4]);cx.lineWidth=2;
     cx.strokeRect(gx-S/2,gy-S,S,S);cx.setLineDash([]);cx.fillStyle='#ffffffaa';cx.font='600 12px Fredoka,sans-serif';cx.fillText('record',gx-18,gy-S-8)}
@@ -560,11 +565,16 @@ function draw(now){
   cx.fillStyle='#ffffff22';cx.fillRect(10,8,W-20,6);
   cx.fillStyle='#3dff8f';cx.fillRect(10,8,(W-20)*Math.min(1,me.x/(n*SEG)),6);
   if(ghostMs){cx.fillStyle='#fff';cx.fillRect(10+(W-20)*Math.min(1,ghostX/(n*SEG))-1,4,3,14)}
+  if(goalMs){cx.fillStyle='#3dff8f';cx.fillRect(10+(W-20)*Math.min(1,goalX/(n*SEG))-1,2,3,18)}
   if(!$('game').classList.contains('hide'))raf=requestAnimationFrame(draw);
 }
+const GOAL_MS=120000; // tafelrace: 3 seconden per som × 40 sommen
+let goalMs=0,goalX=0;
 function tick(){
   if(paused)return;
   const el=performance.now()-t0;$('clock').textContent=fmt(el);
+  if(goalMs){goalX=Math.min(el/goalMs,1)*qs.length*SEG;const late=el>goalMs||idx/qs.length<el/goalMs-.02;
+    $('goal').classList.toggle('late',late);$('goal').textContent=el>goalMs?'doel 2:00 voorbij':late?'doel 2:00 · iets sneller':'doel 2:00 · op schema'}
   if(ghostMs){const g=el/ghostMs,m=idx/qs.length;ghostX=Math.min(g,1)*qs.length*SEG;
     $('status').textContent=g>=1?'Het record is al binnen… zet door!':m>g+.02?'Je ligt vóór op je record!':m<g-.02?'Je ligt achter… gas erop!':'Nek aan nek!';}
 }
@@ -572,6 +582,7 @@ function start(list,retry){
   curCfg={...cfg,mode:raceMode};isRetry=!!retry;
   qs=list||(raceMode==='plus'?makePlus(40):raceMode==='frac'?makeFrac(20):makeQuestions(cfg,cfg.amount));paused=false;idx=0;results=[];typed='';lock=false;pts=0;streak=0;maxStreak=0;
   const best=store.get('tafels-best2',{});ghostMs=!isRetry&&best[key(curCfg)]||0;
+  goalMs=raceMode==='x'&&!isRetry?GOAL_MS:0;goalX=0;$('goal').classList.toggle('hide',!goalMs);$('goal').classList.remove('late');$('goal').textContent='doel 2:00';
   me={x:0,from:0,to:0,t0:0,dur:1,crash:0};parts=[];ghostX=0;
   $('status').textContent=ghostMs?`Versla je record van ${fmt(ghostMs)}!`:'Eerste race — zet een record neer!';
   $('pts').textContent='0';
@@ -685,6 +696,9 @@ function finish(){
     if(raceMode==='frac')badges.push(`Breukenniveau nu: ${FLV[fracLvl()].n}`);
     if(dailyActive)dailyAfterRace(badges);
   }else badges.push('Oefenronde — telt niet voor records');
+  $('rBadges').innerHTML=badges.map((_,i)=>`<span class="badge${i?' g':''}"></span>`).join('');
+  [...$('rBadges').children].forEach((el,i)=>el.textContent=badges[i]);
+  if(goalMs){badges.unshift(ms<=goalMs?`Doel gehaald: binnen 2:00 (${fmtD(goalMs-ms)} over)`:`Doel 2:00: nog ${fmtD(ms-goalMs)} sneller`)}
   $('rBadges').innerHTML=badges.map((_,i)=>`<span class="badge${i?' g':''}"></span>`).join('');
   [...$('rBadges').children].forEach((el,i)=>el.textContent=badges[i]);
   $('rTitle').textContent=bad===0?'Finish — alles goed!':bad<=3?'Finish — bijna perfect!':'Finish!';
