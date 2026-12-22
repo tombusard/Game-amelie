@@ -112,6 +112,11 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 .dots{display:flex;gap:6px;margin-top:6px}.dots i{width:22px;height:8px;border-radius:4px;background:#ffffff22}.dots i.on{background:var(--c)}
 .rb.done{opacity:.85}
 .goal{font-size:14px;font-weight:600;color:#3dff8f;white-space:nowrap}.goal.late{color:#ff4d4d}
+.bigans{position:absolute;inset:0;z-index:2;display:grid;place-content:center;gap:6px;text-align:center;background:#4a1230;border-radius:23px;font-weight:700}
+.bigans small{font-size:16px;font-weight:600;color:#ffb3c4}
+.bigans .ba{font-size:clamp(46px,14vw,80px);line-height:1;white-space:nowrap;display:flex;align-items:center;justify-content:center;gap:14px}
+.bigans .ba b{color:#3dff8f}
+.bigans .fr{font-size:.8em}
 @keyframes pop{0%{transform:scale(.92)}100%{transform:scale(1)}}
 .sum.pop{animation:pop .18s ease-out}
 @media(prefers-reduced-motion:reduce){.sum.pop{animation:none}.kart{transition:none}}
@@ -190,6 +195,7 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
   <div class="status" id="status"></div>
   <div class="sum" id="sum">
     <div class="combo hide" id="combo">×2</div>
+    <div class="bigans hide" id="bigAns"></div>
     <div class="q" id="qx"><span id="qtext">6 × 7 = </span><span class="ans" id="ans">&nbsp;</span></div>
     <div class="fq hide" id="fq">
       <div class="fr"><span id="fqn">12</span><i></i><span id="fqd">18</span></div><span>=</span>
@@ -633,10 +639,18 @@ function check(){
   $('pts').textContent=pts;
   const c=$('combo');c.classList.toggle('hide',mult(streak)<2);c.textContent=`combo ×${mult(streak)}`;
   $('sum').classList.add(good?'good':'bad');
-  $('fb').textContent=good?(lvMsg||(streak===5||streak===10?`${streak} op rij! +${gain}`:`+${gain}`)):`Het is ${q.r}`;
+  $('fb').textContent=good?(lvMsg||(streak===5||streak===10?`${streak} op rij! +${gain}`:`+${gain}`)):'';
   moveMe((idx+1)*SEG,!good);
-  if(fr&&!good){setTimeout(()=>explainFrac(q,+fT,+fN),500);return}
-  setTimeout(()=>{lock=false;idx++;idx<qs.length?showQ():finish()},good?(lvMsg?900:220):1300);
+  if(!good){
+    // fout: alleen het goede antwoord groot in beeld, daarna door
+    const frac=(t,n)=>`<span class="fr"><span>${t}</span><i></i><span>${n}</span></span>`;
+    $('bigAns').innerHTML=`<small>Het goede antwoord is</small><div class="ba">${fr?`${frac(q.a,q.b)}<span>=</span><b>${frac(q.sn,q.sd)}</b>`:`<span>${q.a} ${q.op} ${q.b} =</span><b>${q.r}</b>`}</div>`;
+    $('bigAns').classList.remove('hide');
+    if(fr&&!q.again)qs.splice(Math.min(qs.length,idx+4),0,{...q,again:true}); // foute breuk komt later terug
+    setTimeout(()=>{$('bigAns').classList.add('hide');lock=false;idx++;idx<qs.length?showQ():finish()},2000);
+    return;
+  }
+  setTimeout(()=>{lock=false;idx++;idx<qs.length?showQ():finish()},lvMsg?900:220);
 }
 // uitleg na een foute breuk; de klok staat stil tot ze op 'verder' drukt
 function explainFrac(q,a,b){
