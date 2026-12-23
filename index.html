@@ -142,7 +142,7 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
     <div class="races">
       <button class="rb daily" id="startDaily" style="--c:#3dff8f"><b>Dagelijkse oefening</b><small id="dailySub">2× tafels, 2× plus, 2× breuken achter elkaar</small><span class="dots" id="dailyDots"></span></button>
       <button class="rb" id="start" style="--c:#ff2bd6"><b>Tafelrace</b><small>40 keersommen · doel: binnen 2:00</small></button>
-      <button class="rb" id="startPlus" style="--c:#19e6ff"><b>Plusrace</b><small>40 plussommen tot 100</small></button>
+      <button class="rb" id="startPlus" style="--c:#19e6ff"><b>Plusrace</b><small>20 plussommen tot 100</small></button>
       <button class="rb" id="startFrac" style="--c:#ffc21a"><b>Breukenrace</b><small id="fracSub">20 breuken vereenvoudigen</small></button>
     </div>
   </div>
@@ -299,7 +299,7 @@ function genFrac(avoid){
   }
   return {a:6,b:8,sn:3,sd:4,op:'/',r:'3/4'};
 }
-const key=()=>raceMode==='plus'?'plus|40':raceMode==='frac'?'frac|20':'auto|40';
+const key=()=>raceMode==='plus'?'plus|20':raceMode==='frac'?'frac|20':'auto|40';
 const gcd=(a,b)=>b?gcd(b,a%b):a;
 const delers=n=>{const r=[];for(let i=1;i<=n;i++)if(n%i===0)r.push(i);return r};
 const rnd=(a,b)=>a+Math.floor(Math.random()*(b-a+1));
@@ -586,7 +586,7 @@ function tick(){
 }
 function start(list,retry){
   curCfg={...cfg,mode:raceMode};isRetry=!!retry;
-  qs=list||(raceMode==='plus'?makePlus(40):raceMode==='frac'?makeFrac(20):makeQuestions(cfg,cfg.amount));paused=false;idx=0;results=[];typed='';lock=false;pts=0;streak=0;maxStreak=0;
+  qs=list||(raceMode==='plus'?makePlus(20):raceMode==='frac'?makeFrac(20):makeQuestions(cfg,cfg.amount));paused=false;idx=0;results=[];typed='';lock=false;pts=0;streak=0;maxStreak=0;
   const best=store.get('tafels-best2',{});ghostMs=!isRetry&&best[key(curCfg)]||0;
   goalMs=raceMode==='x'&&!isRetry?GOAL_MS:0;goalX=0;$('goal').classList.toggle('hide',!goalMs);$('goal').classList.remove('late');$('goal').textContent='doel 2:00';
   me={x:0,from:0,to:0,t0:0,dur:1,crash:0};parts=[];ghostX=0;
